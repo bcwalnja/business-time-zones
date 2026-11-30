@@ -7,6 +7,9 @@ const timeZones = {
     Central: "America/Chicago",
     Eastern: "America/New_York"
 };
+const minColumnFontSize = 6;
+const maxColumnFontSize = 24;
+let fitFrame = 0;
 
 function readBusinesses() {
     try {
@@ -46,7 +49,6 @@ function closeFlyouts() {
 function render() {
     document.querySelectorAll(".column").forEach(column => {
         column.querySelector("ul").replaceChildren();
-        column.classList.remove("small", "smaller", "tiny");
     });
 
     [...businesses.map((business, index) => ({ ...business, index })), ...sheetBusinesses].forEach(business => {
@@ -75,11 +77,46 @@ function render() {
             item.append(removeButton);
         }
         list.append(item);
-        const column = list.closest(".column");
-        if (list.children.length > 18) column.classList.add("tiny");
-        else if (list.children.length > 12) column.classList.add("smaller");
-        else if (list.children.length > 6) column.classList.add("small");
     });
+    scheduleColumnFit();
+}
+
+function scheduleColumnFit() {
+    if (fitFrame) return;
+    fitFrame = requestAnimationFrame(() => {
+        fitFrame = 0;
+        fitColumnsToViewport();
+    });
+}
+
+function fitColumnsToViewport() {
+    const columns = [...document.querySelectorAll(".column")];
+    const setFontSize = size => columns.forEach(column => {
+        column.style.fontSize = `${size}px`;
+    });
+    const fits = () => columns.every(column =>
+        column.scrollHeight <= column.clientHeight && column.scrollWidth <= column.clientWidth
+    );
+
+    setFontSize(maxColumnFontSize);
+    if (fits()) return;
+
+    let low = minColumnFontSize;
+    let high = maxColumnFontSize;
+    setFontSize(low);
+    if (!fits()) return;
+
+    while (high - low > 0.1) {
+        const size = (low + high) / 2;
+        setFontSize(size);
+        if (fits()) {
+            low = size;
+        } else {
+            high = size;
+        }
+    }
+
+    setFontSize(low);
 }
 
 function updateClocks() {
@@ -93,6 +130,7 @@ function updateClocks() {
         const parts = formatter.formatToParts(new Date());
         clock.firstElementChild.textContent = `${parts.find(part => part.type === "hour").value}:${parts.find(part => part.type === "minute").value}`;
     });
+    scheduleColumnFit();
 }
 
 formToggle.addEventListener("click", () => {
@@ -197,6 +235,7 @@ document.querySelector("#disconnect-sheet").addEventListener("click", () => {
 });
 
 sheetUrlInput.value = localStorage.getItem(sheetStorageKey) ?? "";
+new ResizeObserver(scheduleColumnFit).observe(map);
 render();
 updateClocks();
 setInterval(updateClocks, 15_000);

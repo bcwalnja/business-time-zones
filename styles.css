@@ -83,7 +83,7 @@ body {
 
 .column {
     position: absolute;
-    max-height: 96%;
+    height: 88%;
     overflow: hidden;
     overflow-wrap: anywhere;
     font-size: clamp(9px, min(3.4cqw, 4cqh), 24px);
@@ -91,6 +91,14 @@ body {
     line-height: 1.2;
     text-shadow: 0 1px 1px rgb(255 255 255 / 35%);
     width: 18%;
+    box-sizing: border-box;
+}
+
+.pacific,
+.mountain,
+.central,
+.eastern {
+    bottom: 2%;
 }
 
 .pacific {
@@ -107,18 +115,6 @@ body {
 
 .eastern {
     left: 72%;
-}
-
-.column.small {
-    font-size: clamp(8px, min(3cqw, 3.5cqh), 21px);
-}
-
-.column.smaller {
-    font-size: clamp(7px, min(2.6cqw, 3cqh), 18px);
-}
-
-.column.tiny {
-    font-size: clamp(6px, min(2cqw, 2.5cqh), 15px);
 }
 
 .column ul {
@@ -149,6 +145,7 @@ body {
     display: inline-flex;
     align-items: baseline;
     gap: .35em;
+    font: inherit;
     color: inherit;
     max-width: 100%;
     padding: .05em .1em;
