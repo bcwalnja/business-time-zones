@@ -29,6 +29,8 @@ const form = document.querySelector("#add-business");
 const formToggle = document.querySelector("#toggle-form");
 const sheetForm = document.querySelector("#sheet-form");
 const sheetToggle = document.querySelector("#toggle-sheet");
+const globeSettings = document.querySelector("#globe-settings");
+const globeSettingsToggle = document.querySelector("#toggle-globe-settings");
 const sheetUrlInput = document.querySelector("#sheet-url");
 const sheetStatus = document.querySelector("#sheet-status");
 const nameInput = document.querySelector("#business-name");
@@ -38,12 +40,16 @@ const map = document.querySelector("#map");
 function closeFlyouts() {
     form.hidden = true;
     sheetForm.hidden = true;
+    globeSettings.hidden = true;
     formToggle.textContent = "+";
     formToggle.setAttribute("aria-expanded", "false");
     formToggle.setAttribute("aria-label", "Show add business form");
     sheetToggle.textContent = "▤";
     sheetToggle.setAttribute("aria-expanded", "false");
     sheetToggle.setAttribute("aria-label", "Connect a Google Sheet");
+    globeSettingsToggle.textContent = "⚙";
+    globeSettingsToggle.setAttribute("aria-expanded", "false");
+    globeSettingsToggle.setAttribute("aria-label", "Show globe settings");
 }
 
 function render() {
@@ -157,8 +163,19 @@ sheetToggle.addEventListener("click", () => {
     }
 });
 
+globeSettingsToggle.addEventListener("click", () => {
+    const open = globeSettings.hidden;
+    closeFlyouts();
+    if (open) {
+        globeSettings.hidden = false;
+        globeSettingsToggle.textContent = "×";
+        globeSettingsToggle.setAttribute("aria-expanded", "true");
+        globeSettingsToggle.setAttribute("aria-label", "Hide globe settings");
+    }
+});
+
 document.addEventListener("click", event => {
-    if (event.target.closest(".tools, #add-business, #sheet-form")) return;
+    if (event.target.closest(".tools, #add-business, #sheet-form, #globe-settings")) return;
     closeFlyouts();
 });
 
