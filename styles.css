@@ -4,6 +4,12 @@
     --map: #7d8798;
     --zone: #d95b67;
     --line: #cfd5df;
+    --column-padding: 1.5%;
+    --column-width: 23%;
+    --column-left-pacific: var(--column-padding);
+    --column-left-mountain: calc(var(--column-left-pacific) + var(--column-width) + var(--column-padding));
+    --column-left-central: calc(var(--column-left-mountain) + var(--column-width) + var(--column-padding));
+    --column-left-eastern: calc(var(--column-left-central) + var(--column-width) + var(--column-padding));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -119,7 +125,7 @@ body {
     top: 10%;
     line-height: 1.2;
     text-shadow: 0 0 2px rgb(255 255 255 / 90%), 0 0 4px rgb(255 255 255 / 75%);
-    width: 18%;
+    width: var(--column-width);
     box-sizing: border-box;
 }
 
@@ -131,19 +137,19 @@ body {
 }
 
 .pacific {
-    left: 3%;
+    left: var(--column-left-pacific);
 }
 
 .mountain {
-    left: 27%;
+    left: var(--column-left-mountain);
 }
 
 .central {
-    left: 47%;
+    left: var(--column-left-central);
 }
 
 .eastern {
-    left: 72%;
+    left: var(--column-left-eastern);
 }
 
 .column ul {
