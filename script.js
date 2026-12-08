@@ -25,6 +25,7 @@ function readBusinesses() {
 
 let businesses = readBusinesses();
 let sheetBusinesses = [];
+window.businessGlobePoints = [];
 const form = document.querySelector("#add-business");
 const formToggle = document.querySelector("#toggle-form");
 const sheetForm = document.querySelector("#sheet-form");
@@ -36,6 +37,11 @@ const sheetStatus = document.querySelector("#sheet-status");
 const nameInput = document.querySelector("#business-name");
 const zoneInput = document.querySelector("#business-zone");
 const map = document.querySelector("#map");
+
+function publishGlobePoints(points) {
+    window.businessGlobePoints = points;
+    window.dispatchEvent(new CustomEvent("business-globe-points", { detail: points }));
+}
 
 function closeFlyouts() {
     form.hidden = true;
@@ -199,6 +205,7 @@ map.addEventListener("click", event => {
 
 async function loadSheet(url) {
     sheetBusinesses = [];
+    publishGlobePoints([]);
     render();
     sheetToggle.classList.remove("connected", "error");
     sheetForm.removeAttribute("aria-busy");
@@ -217,6 +224,29 @@ async function loadSheet(url) {
         const text = await response.text();
         const result = JSON.parse(text.slice(text.indexOf("(") + 1, text.lastIndexOf(")")));
         if (!Array.isArray(result.table?.rows)) throw new Error("The sheet response has no rows.");
+        const columns = Array.isArray(result.table.cols) ? result.table.cols : [];
+        const latitudeColumn = columns.findIndex(column =>
+            ["latitude", "lat"].includes(String(column.label || "").trim().toLowerCase())
+        );
+        const longitudeColumn = columns.findIndex(column =>
+            ["longitude", "long", "lng"].includes(String(column.label || "").trim().toLowerCase())
+        );
+        const points = latitudeColumn < 0 || longitudeColumn < 0 ? [] : result.table.rows.flatMap(row => {
+            const latitudeValue = row.c?.[latitudeColumn]?.v;
+            const longitudeValue = row.c?.[longitudeColumn]?.v;
+            if (
+                (typeof latitudeValue !== "number" && (typeof latitudeValue !== "string" || !latitudeValue.trim())) ||
+                (typeof longitudeValue !== "number" && (typeof longitudeValue !== "string" || !longitudeValue.trim()))
+            ) return [];
+
+            const lat = Number(latitudeValue);
+            const lng = Number(longitudeValue);
+            return Number.isFinite(lat) && Number.isFinite(lng) &&
+                lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+                ? [{ lat, lng }]
+                : [];
+        });
+        publishGlobePoints(points);
         sheetBusinesses = result.table.rows.map(row => {
             const name = String(row.c?.[0]?.v ?? "").trim().replace(/\s+\([^)]*$/, "");
             const zone = String(row.c?.[1]?.v ?? "").trim();
@@ -231,7 +261,7 @@ async function loadSheet(url) {
     } catch (error) {
         console.error("Could not load Google Sheet:", error);
         sheetToggle.classList.add("error");
-        sheetStatus.textContent = "Couldn't load the sheet. Check its link, sharing, and columns A (name) / B (zone).";
+        sheetStatus.textContent = "Couldn't load the sheet. Check its link, sharing, and columns A (name) / B (zone). Optional Latitude and Longitude columns add globe points.";
         sheetForm.removeAttribute("aria-busy");
     }
 }
@@ -245,6 +275,7 @@ document.querySelector("#disconnect-sheet").addEventListener("click", () => {
     localStorage.setItem(sheetStorageKey, "");
     sheetUrlInput.value = "";
     sheetBusinesses = [];
+    publishGlobePoints([]);
     sheetToggle.classList.remove("connected", "error");
     sheetForm.removeAttribute("aria-busy");
     sheetStatus.textContent = "Google Sheet disconnected.";

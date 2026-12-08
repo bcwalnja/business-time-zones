@@ -165,7 +165,16 @@ async function initializeGlobe() {
             .showGraticules(true)
             .showAtmosphere(true)
             .atmosphereColor("#83b8de")
+            .pointsData(window.businessGlobePoints)
+            .pointLat("lat")
+            .pointLng("lng")
+            .pointColor(() => "#ff0000")
+            .pointRadius(0.1)
             .pointOfView(view, 0);
+
+        window.addEventListener("business-globe-points", event => {
+            world.pointsData(event.detail);
+        });
 
         const resizeObserver = new ResizeObserver(() => {
             const { width, height } = globeElement.getBoundingClientRect();
