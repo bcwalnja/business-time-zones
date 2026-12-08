@@ -152,28 +152,39 @@ function formatTimeOffset(hours) {
 
 async function initializeGlobe() {
     try {
-        if (!window.Globe) throw new Error("globe.gl did not load.");
-
-        const [three, solar] = await Promise.all([
-            import("https://esm.sh/three"),
+        const [globeModule, three, solar] = await Promise.all([
+            import("https://esm.sh/globe.gl@2.46.2?external=three"),
+            import("three"),
             import("https://esm.sh/solar-calculator")
         ]);
-        const world = new window.Globe(globeElement);
+        const Globe = globeModule.default;
+        const markerGeometry = new three.CircleGeometry(0.5, 16);
+        const markerMaterials = new Map([
+            ["#ff0000", new three.MeshBasicMaterial({ color: "#ff0000" })]
+        ]);
+        const markerMaterialFor = color => {
+            const markerColor = color || "#ff0000";
+            if (!markerMaterials.has(markerColor)) {
+                markerMaterials.set(markerColor, new three.MeshBasicMaterial({ color: markerColor }));
+            }
+            return markerMaterials.get(markerColor);
+        };
+        const world = new Globe(globeElement);
         world
             .backgroundColor("#080d14")
             .showGlobe(true)
             .showGraticules(true)
             .showAtmosphere(true)
             .atmosphereColor("#83b8de")
-            .pointsData(window.businessGlobePoints)
-            .pointLat("lat")
-            .pointLng("lng")
-            .pointColor(() => "#ff0000")
-            .pointRadius(0.1)
+            .objectsData(window.businessGlobePoints)
+            .objectLat("lat")
+            .objectLng("lng")
+            .objectAltitude(0.001)
+            .objectThreeObject(point => new three.Mesh(markerGeometry, markerMaterialFor(point.color)))
             .pointOfView(view, 0);
 
         window.addEventListener("business-globe-points", event => {
-            world.pointsData(event.detail);
+            world.objectsData(event.detail);
         });
 
         const resizeObserver = new ResizeObserver(() => {
@@ -183,8 +194,8 @@ async function initializeGlobe() {
         resizeObserver.observe(globeElement);
 
         const [dayTexture, nightTexture] = await Promise.all([
-            new three.TextureLoader().loadAsync(new URL("./world-day.jpg", import.meta.url).href),
-            new three.TextureLoader().loadAsync(new URL("./world-night.jpg", import.meta.url).href)
+            new three.TextureLoader().loadAsync(new URL("../images/world-day.jpg", import.meta.url).href),
+            new three.TextureLoader().loadAsync(new URL("../images/world-night.jpg", import.meta.url).href)
         ]);
         const material = new three.ShaderMaterial({
             uniforms: {

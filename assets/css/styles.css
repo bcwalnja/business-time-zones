@@ -220,6 +220,24 @@ body {
     transition: background-color .15s ease, color .15s ease;
 }
 
+.tools a {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.35em;
+    margin-right: .15em;
+    padding: .15em .4em;
+    border: 1px solid rgb(241 245 249 / 55%);
+    border-radius: .35em;
+    color: inherit;
+    font-size: clamp(10px, min(1.5cqw, 1.8cqh), 14px);
+    line-height: 1;
+    text-decoration: none;
+}
+
+.tools a[hidden] {
+    display: none;
+}
+
 .tools button:hover {
     background: rgb(127 137 152 / 12%);
 }
@@ -316,15 +334,4 @@ input {
 
 #sheet-status {
     flex-basis: 100%;
-}
-
-button:focus-visible,
-input:focus-visible,
-select:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-}
-
-.sheet-business {
-    opacity: .72;
 }

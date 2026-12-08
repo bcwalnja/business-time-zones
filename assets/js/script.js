@@ -34,13 +34,51 @@ const globeSettings = document.querySelector("#globe-settings");
 const globeSettingsToggle = document.querySelector("#toggle-globe-settings");
 const sheetUrlInput = document.querySelector("#sheet-url");
 const sheetStatus = document.querySelector("#sheet-status");
+const jumpToSheet = document.querySelector("#jump-to-sheet");
 const nameInput = document.querySelector("#business-name");
 const zoneInput = document.querySelector("#business-zone");
 const map = document.querySelector("#map");
+const cssColorContext = document.createElement("canvas").getContext("2d");
 
 function publishGlobePoints(points) {
     window.businessGlobePoints = points;
     window.dispatchEvent(new CustomEvent("business-globe-points", { detail: points }));
+}
+
+function updateJumpToSheet(url) {
+    try {
+        const parsedUrl = new URL(url.trim());
+        if (!["http:", "https:"].includes(parsedUrl.protocol)) throw new Error("Invalid web URL.");
+
+        jumpToSheet.href = parsedUrl.href;
+        jumpToSheet.hidden = false;
+    } catch {
+        jumpToSheet.removeAttribute("href");
+        jumpToSheet.hidden = true;
+    }
+}
+
+function readNamedCssColor(value) {
+    if (value == null || String(value).trim() === "") return undefined;
+
+    const colorName = typeof value === "string" ? value.trim().toLowerCase() : "";
+    if (
+        !cssColorContext ||
+        !/^[a-z]+$/.test(colorName) ||
+        colorName === "currentcolor"
+    ) {
+        console.warn(`Ignoring invalid named CSS color in Google Sheet column E: "${value}".`);
+        return undefined;
+    }
+
+    cssColorContext.fillStyle = "#010203";
+    cssColorContext.fillStyle = colorName;
+    const color = cssColorContext.fillStyle;
+    if (color === "#010203" || color.startsWith("rgba")) {
+        console.warn(`Ignoring invalid named CSS color in Google Sheet column E: "${value}".`);
+        return undefined;
+    }
+    return color;
 }
 
 function closeFlyouts() {
@@ -241,10 +279,12 @@ async function loadSheet(url) {
 
             const lat = Number(latitudeValue);
             const lng = Number(longitudeValue);
-            return Number.isFinite(lat) && Number.isFinite(lng) &&
-                lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
-                ? [{ lat, lng }]
-                : [];
+            if (
+                !Number.isFinite(lat) || !Number.isFinite(lng) ||
+                lat < -90 || lat > 90 || lng < -180 || lng > 180
+            ) return [];
+
+            return [{ lat, lng, color: readNamedCssColor(row.c?.[4]?.v) }];
         });
         publishGlobePoints(points);
         sheetBusinesses = result.table.rows.map(row => {
@@ -261,19 +301,22 @@ async function loadSheet(url) {
     } catch (error) {
         console.error("Could not load Google Sheet:", error);
         sheetToggle.classList.add("error");
-        sheetStatus.textContent = "Couldn't load the sheet. Check its link, sharing, and columns A (name) / B (zone). Optional Latitude and Longitude columns add globe points.";
+        sheetStatus.textContent = "Couldn't load the sheet. Check its link, sharing, and columns A (name) / B (zone). Optional Latitude and Longitude columns add globe points; a named CSS color in column E colors each dot.";
         sheetForm.removeAttribute("aria-busy");
     }
 }
 
 sheetForm.addEventListener("submit", event => {
     event.preventDefault();
-    loadSheet(sheetUrlInput.value.trim());
+    const url = sheetUrlInput.value.trim();
+    updateJumpToSheet(url);
+    loadSheet(url);
 });
 
 document.querySelector("#disconnect-sheet").addEventListener("click", () => {
     localStorage.setItem(sheetStorageKey, "");
     sheetUrlInput.value = "";
+    updateJumpToSheet("");
     sheetBusinesses = [];
     publishGlobePoints([]);
     sheetToggle.classList.remove("connected", "error");
@@ -282,7 +325,12 @@ document.querySelector("#disconnect-sheet").addEventListener("click", () => {
     render();
 });
 
+sheetUrlInput.addEventListener("input", () => {
+    updateJumpToSheet(sheetUrlInput.value.trim());
+});
+
 sheetUrlInput.value = localStorage.getItem(sheetStorageKey) ?? "";
+updateJumpToSheet(sheetUrlInput.value);
 new ResizeObserver(scheduleColumnFit).observe(map);
 render();
 updateClocks();

@@ -4,17 +4,19 @@
 <head>
     <meta charset="utf-8">
     <title>Businesses by US Time Zone</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="assets/css/styles.css">
 </head>
 
 <body>
     <main class="widget">
         <div id="map" role="region" aria-label="Businesses by US time zone">
             <div class="background-layer" aria-hidden="true">
-                <img class="map-background" src="map.svg" alt="">
+                <img class="map-background" src="assets/images/map.svg" alt="">
                 <div id="globeViz"></div>
             </div>
             <div class="tools">
+                <a id="jump-to-sheet" hidden href="#" target="_blank" rel="noopener noreferrer"
+                    aria-label="Open external site" title="Open external site">↗</a>
                 <button id="toggle-form" type="button" aria-label="Show add business form" aria-expanded="false"
                     title="Add a business">+</button>
                 <button id="toggle-sheet" type="button" aria-label="Connect a Google Sheet" aria-expanded="false"
@@ -95,9 +97,16 @@
             </section>
         </div>
     </main>
-    <script src="script.js?v=2" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/globe.gl"></script>
-    <script type="module" src="globe-background.js"></script>
+    <script src="assets/js/script.js?v=3" defer></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://esm.sh/three@0.179.1",
+                "three/": "https://esm.sh/three@0.179.1/"
+            }
+        }
+    </script>
+    <script type="module" src="assets/js/globe-background.js"></script>
 </body>
 
 </html>
