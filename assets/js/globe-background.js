@@ -169,13 +169,33 @@ async function initializeGlobe() {
             }
             return markerMaterials.get(markerColor);
         };
-        const world = new Globe(globeElement);
+        const world = new Globe(globeElement, {
+            animateIn: false,
+            rendererConfig: {
+                antialias: false,
+                alpha: false,
+                powerPreference: "low-power"
+            }
+        });
+        world.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+        let pauseFrames = [];
+        const redrawGlobe = () => {
+            world.resumeAnimation();
+            pauseFrames.forEach(frame => cancelAnimationFrame(frame));
+            pauseFrames = [requestAnimationFrame(() => {
+                pauseFrames = [requestAnimationFrame(() => {
+                    pauseFrames = [];
+                    world.pauseAnimation();
+                })];
+            })];
+        };
         world
             .backgroundColor("#080d14")
             .showGlobe(true)
-            .showGraticules(true)
-            .showAtmosphere(true)
-            .atmosphereColor("#83b8de")
+            .showGraticules(false)
+            .showAtmosphere(false)
+            .globeCurvatureResolution(8)
+            .enablePointerInteraction(false)
             .objectsData(window.businessGlobePoints)
             .objectLat("lat")
             .objectLng("lng")
@@ -185,11 +205,13 @@ async function initializeGlobe() {
 
         window.addEventListener("business-globe-points", event => {
             world.objectsData(event.detail);
+            redrawGlobe();
         });
 
         const resizeObserver = new ResizeObserver(() => {
             const { width, height } = globeElement.getBoundingClientRect();
             world.width(width).height(height);
+            redrawGlobe();
         });
         resizeObserver.observe(globeElement);
 
@@ -213,11 +235,15 @@ async function initializeGlobe() {
 
         world
             .globeMaterial(material)
-            .onZoom(({ lng, lat }) => material.uniforms.globeRotation.value.set(lng, lat));
+            .onZoom(({ lng, lat }) => {
+                material.uniforms.globeRotation.value.set(lng, lat);
+                redrawGlobe();
+            });
 
         const updateSunPosition = () => {
             const simulatedTime = new Date(Date.now() + Number(timeOffsetInput.value) * 60 * 60 * 1000);
             material.uniforms.sunPosition.value.set(...sunPositionAt(simulatedTime, solar));
+            redrawGlobe();
         };
         const updateView = () => {
             const nextView = {
@@ -227,6 +253,7 @@ async function initializeGlobe() {
             };
             world.pointOfView(nextView, 0);
             material.uniforms.globeRotation.value.set(nextView.lng, nextView.lat);
+            redrawGlobe();
         };
         const bindRange = (input, outputId, format, onChange) => {
             const output = document.querySelector(outputId);
@@ -247,12 +274,15 @@ async function initializeGlobe() {
         bindRange(timeOffsetInput, "#globe-time-offset-value", formatTimeOffset, updateSunPosition);
         bindRange(fadeInput, "#globe-fade-value", value => value.toFixed(2), value => {
             material.uniforms.terminatorSoftness.value = value;
+            redrawGlobe();
         });
         bindRange(brightnessInput, "#globe-brightness-value", value => value.toFixed(2), value => {
             material.uniforms.brightness.value = value;
+            redrawGlobe();
         });
         bindRange(saturationInput, "#globe-saturation-value", value => value.toFixed(2), value => {
             material.uniforms.saturation.value = value;
+            redrawGlobe();
         });
 
         updateSunPosition();

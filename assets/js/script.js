@@ -8,6 +8,14 @@ const timeZones = {
     Central: "America/Chicago",
     Eastern: "America/New_York"
 };
+const clockFormatters = Object.fromEntries(
+    zones.map(zone => [zone, new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZones[zone],
+        hour: "numeric",
+        minute: "2-digit",
+        hourCycle: "h12"
+    })])
+);
 const minColumnFontSize = 6;
 const maxColumnFontSize = 24;
 let fitFrame = 0;
@@ -224,16 +232,18 @@ function fitColumnsToViewport() {
 
 function updateClocks() {
     document.querySelectorAll(".zone-clock").forEach(clock => {
-        const formatter = new Intl.DateTimeFormat("en-US", {
-            timeZone: timeZones[clock.dataset.zone],
-            hour: "numeric",
-            minute: "2-digit",
-            hourCycle: "h12"
-        });
+        const formatter = clockFormatters[clock.dataset.zone];
         const parts = formatter.formatToParts(new Date());
         clock.firstElementChild.textContent = `${parts.find(part => part.type === "hour").value}:${parts.find(part => part.type === "minute").value}`;
     });
     scheduleColumnFit();
+}
+
+function scheduleClockUpdate() {
+    setTimeout(() => {
+        updateClocks();
+        scheduleClockUpdate();
+    }, 60_000 - Date.now() % 60_000);
 }
 
 formToggle.addEventListener("click", () => {
@@ -395,6 +405,6 @@ updateJumpToSheet(sheetUrlInput.value);
 new ResizeObserver(scheduleColumnFit).observe(map);
 render();
 updateClocks();
-setInterval(updateClocks, 15_000);
+scheduleClockUpdate();
 loadSheet(sheetUrlInput.value);
 if (localStorage.getItem(locationRequestedStorageKey) === "true") requestLocation();
