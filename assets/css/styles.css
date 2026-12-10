@@ -220,6 +220,11 @@ body {
     transition: background-color .15s ease, color .15s ease;
 }
 
+.tools button:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
 .tools a {
     display: inline-grid;
     place-items: center;

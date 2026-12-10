@@ -1,5 +1,6 @@
 const storageKey = "time-zone-businesses";
 const sheetStorageKey = "business-time-zones-sheet-url";
+const locationRequestedStorageKey = "business-time-zones-location-requested";
 const zones = ["Pacific", "Mountain", "Central", "Eastern"];
 const timeZones = {
     Pacific: "America/Los_Angeles",
@@ -25,9 +26,12 @@ function readBusinesses() {
 
 let businesses = readBusinesses();
 let sheetBusinesses = [];
+let sheetGlobePoints = [];
+let userLocationPoint = null;
 window.businessGlobePoints = [];
 const form = document.querySelector("#add-business");
 const formToggle = document.querySelector("#toggle-form");
+const locationButton = document.querySelector("#show-location");
 const sheetForm = document.querySelector("#sheet-form");
 const sheetToggle = document.querySelector("#toggle-sheet");
 const globeSettings = document.querySelector("#globe-settings");
@@ -43,6 +47,55 @@ const cssColorContext = document.createElement("canvas").getContext("2d");
 function publishGlobePoints(points) {
     window.businessGlobePoints = points;
     window.dispatchEvent(new CustomEvent("business-globe-points", { detail: points }));
+}
+
+function updateGlobePoints() {
+    publishGlobePoints([
+        ...sheetGlobePoints,
+        ...(userLocationPoint ? [userLocationPoint] : [])
+    ]);
+}
+
+async function showIpLocation() {
+    try {
+        const response = await fetch("https://ipapi.co/json/");
+        if (!response.ok) throw new Error(`IP location service returned ${response.status}.`);
+        const result = await response.json();
+        const lat = Number(result.latitude);
+        const lng = Number(result.longitude);
+        if (
+            result.error || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+            lat < -90 || lat > 90 || lng < -180 || lng > 180
+        ) {
+            throw new Error("IP location service returned invalid coordinates.");
+        }
+
+        userLocationPoint = { lat, lng, color: "#ffffff" };
+        updateGlobePoints();
+    } catch (error) {
+        console.error("Could not determine location from IP:", error);
+    } finally {
+        locationButton.disabled = false;
+    }
+}
+
+function requestLocation() {
+    locationButton.disabled = true;
+
+    if (!navigator.geolocation) {
+        showIpLocation();
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        ({ coords }) => {
+            userLocationPoint = { lat: coords.latitude, lng: coords.longitude, color: "#ffffff" };
+            updateGlobePoints();
+            locationButton.disabled = false;
+        },
+        () => showIpLocation(),
+        { enableHighAccuracy: false, maximumAge: 300000 }
+    );
 }
 
 function updateJumpToSheet(url) {
@@ -195,6 +248,11 @@ formToggle.addEventListener("click", () => {
     if (open) nameInput.focus();
 });
 
+locationButton.addEventListener("click", () => {
+    localStorage.setItem(locationRequestedStorageKey, "true");
+    requestLocation();
+});
+
 sheetToggle.addEventListener("click", () => {
     const open = sheetForm.hidden;
     closeFlyouts();
@@ -243,7 +301,8 @@ map.addEventListener("click", event => {
 
 async function loadSheet(url) {
     sheetBusinesses = [];
-    publishGlobePoints([]);
+    sheetGlobePoints = [];
+    updateGlobePoints();
     render();
     sheetToggle.classList.remove("connected", "error");
     sheetForm.removeAttribute("aria-busy");
@@ -286,7 +345,8 @@ async function loadSheet(url) {
 
             return [{ lat, lng, color: readNamedCssColor(row.c?.[4]?.v) }];
         });
-        publishGlobePoints(points);
+        sheetGlobePoints = points;
+        updateGlobePoints();
         sheetBusinesses = result.table.rows.map(row => {
             const name = String(row.c?.[0]?.v ?? "").trim().replace(/\s+\([^)]*$/, "");
             const zone = String(row.c?.[1]?.v ?? "").trim();
@@ -318,7 +378,8 @@ document.querySelector("#disconnect-sheet").addEventListener("click", () => {
     sheetUrlInput.value = "";
     updateJumpToSheet("");
     sheetBusinesses = [];
-    publishGlobePoints([]);
+    sheetGlobePoints = [];
+    updateGlobePoints();
     sheetToggle.classList.remove("connected", "error");
     sheetForm.removeAttribute("aria-busy");
     sheetStatus.textContent = "Google Sheet disconnected.";
@@ -336,3 +397,4 @@ render();
 updateClocks();
 setInterval(updateClocks, 15_000);
 loadSheet(sheetUrlInput.value);
+if (localStorage.getItem(locationRequestedStorageKey) === "true") requestLocation();
