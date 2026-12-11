@@ -1,24 +1,21 @@
 :root {
     color-scheme: light dark;
     --panel: #ddd;
-    --map: #7d8798;
     --zone: #d95b67;
     --line: #cfd5df;
-    --column-padding: 1.5%;
-    --column-width: 23%;
-    --column-left-pacific: var(--column-padding);
-    --column-left-mountain: calc(var(--column-left-pacific) + var(--column-width) + var(--column-padding));
-    --column-left-central: calc(var(--column-left-mountain) + var(--column-width) + var(--column-padding));
-    --column-left-eastern: calc(var(--column-left-central) + var(--column-width) + var(--column-padding));
+    --column-padding: 2.5%;
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
         --panel: #333;
-        --map: #555;
         --zone: #955;
         --line: #666;
     }
+}
+
+* {
+    box-sizing: border-box;
 }
 
 html,
@@ -30,36 +27,18 @@ body {
 
 body {
     margin: 0;
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: Inter, "Segoe UI", sans-serif;
     color: #000;
-    background: #cba;
 }
 
 @media (prefers-color-scheme: dark) {
     body {
-        color: #edf1f7;
-        background: #161111;
-    }
-
-    #map {
         color: #edf1f7;
     }
 
     .column {
         text-shadow: 0 1px 2px rgb(0 0 0 / 90%), 0 0 3px rgb(0 0 0 / 80%);
     }
-}
-
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
 }
 
 .widget {
@@ -75,123 +54,57 @@ body {
     overflow: hidden;
 }
 
-#map>.background-layer {
+#map>#globeViz {
     position: absolute;
     inset: 0;
     z-index: 0;
     overflow: hidden;
-    pointer-events: none;
-    background: #080d14;
 }
 
-.background-layer .map-background,
-#globeViz {
+.time-zone-table {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-}
-
-.background-layer .map-background {
-    filter: drop-shadow(0 1px 2px rgb(36 45 61 / 8%));
-    transition: opacity .2s ease;
-}
-
-.background-layer.globe-ready .map-background {
-    opacity: 0;
-}
-
-#globeViz {
-    visibility: hidden;
-}
-
-.background-layer.globe-ready #globeViz {
-    visibility: visible;
-}
-
-#globeViz canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
+    z-index: 1;
+    width: min(1600px, 100%);
+    padding: 2rem 0 0;
+    display: flex;
+    justify-content: space-evenly;
+    justify-self: center;
+    pointer-events: none;
 }
 
 .column {
-    position: absolute;
-    z-index: 1;
-    height: 88%;
+    width: min(200px, 100%);
     overflow: hidden;
     overflow-wrap: anywhere;
-    font-size: clamp(9px, min(3.4cqw, 4cqh), 24px);
-    top: 10%;
-    line-height: 1.2;
     text-shadow: 0 0 2px rgb(255 255 255 / 90%), 0 0 4px rgb(255 255 255 / 75%);
-    width: var(--column-width);
-    box-sizing: border-box;
-}
-
-.pacific,
-.mountain,
-.central,
-.eastern {
-    bottom: 2%;
-}
-
-.pacific {
-    left: var(--column-left-pacific);
-}
-
-.mountain {
-    left: var(--column-left-mountain);
-}
-
-.central {
-    left: var(--column-left-central);
-}
-
-.eastern {
-    left: var(--column-left-eastern);
 }
 
 .column ul {
-    margin: 0;
+    margin: 1rem 0 0;
     padding: 0;
     list-style: none;
 }
 
 .zone-clock {
-    display: block;
-    margin-bottom: .5em;
-    text-align: left;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-}
-
-.zone-clock .time {
     display: inline-block;
     transform: scaleX(1.5);
     transform-origin: left center;
 }
 
-.column li {
-    margin: .55em 0;
-}
-
 .column li .remove-business {
     display: inline-flex;
+    pointer-events: auto;
     align-items: baseline;
     gap: .35em;
     font: inherit;
     color: inherit;
     max-width: 100%;
-    padding: .05em .1em;
     border: 0;
     background: transparent;
     overflow-wrap: anywhere;
     cursor: pointer;
-}
-
-.column li .remove-business:hover {
-    background: rgb(127 137 152 / 12%);
 }
 
 .remove-icon {
@@ -209,15 +122,13 @@ body {
     text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
 }
 
-.tools button {
+.tools button, .tools a {
     padding: .15em .4em;
     border: 0;
     background: transparent;
     color: inherit;
     font-size: clamp(12px, min(2cqw, 2.5cqh), 18px);
     cursor: pointer;
-    border-radius: .35em;
-    transition: background-color .15s ease, color .15s ease;
 }
 
 .tools button:disabled {
@@ -226,25 +137,12 @@ body {
 }
 
 .tools a {
-    display: inline-grid;
-    place-items: center;
-    min-width: 1.35em;
-    margin-right: .15em;
-    padding: .15em .4em;
-    border: 1px solid rgb(241 245 249 / 55%);
-    border-radius: .35em;
     color: inherit;
-    font-size: clamp(10px, min(1.5cqw, 1.8cqh), 14px);
-    line-height: 1;
     text-decoration: none;
 }
 
 .tools a[hidden] {
     display: none;
-}
-
-.tools button:hover {
-    background: rgb(127 137 152 / 12%);
 }
 
 .tools #toggle-sheet.connected {
@@ -265,7 +163,6 @@ body {
     background: var(--panel);
     border: 1px solid var(--line);
     box-shadow: 0 8px 24px rgb(25 35 50 / 14%);
-    border-radius: .65em;
 }
 
 #add-business[hidden],
@@ -277,21 +174,27 @@ body {
 #add-business,
 #sheet-form {
     display: flex;
-    gap: .5cqw;
-    padding: .6cqh .6cqw;
     flex-wrap: wrap;
-    max-width: 90%;
+    padding: 8px;
+    gap: 8px;
+    width: min(900px, 95%);
+}
+
+#add-business input,#sheet-form input {
+    flex: 1;
+}
+
+#sheet-form {
+    flex-direction: column;
 }
 
 #globe-settings {
     display: grid;
-    gap: .7em;
-    box-sizing: border-box;
+    gap: 1rem;
     width: min(340px, 90%);
-    max-height: 88%;
     overflow: auto;
-    padding: .8em;
-    font-size: clamp(11px, min(2cqw, 2.5cqh), 16px);
+    padding: 1rem;
+    max-height: 90%;
 }
 
 #globe-settings h2 {
@@ -303,15 +206,6 @@ body {
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
-    gap: .25em .6em;
-}
-
-.globe-setting label {
-    font-weight: 600;
-}
-
-.globe-setting output {
-    font-variant-numeric: tabular-nums;
 }
 
 .globe-setting input[type="range"] {
@@ -324,17 +218,7 @@ body {
 input,
 select,
 form button {
-    box-sizing: border-box;
     font-size: clamp(10px, min(2cqw, 2.5cqh), 16px);
-    border-radius: .25em;
-}
-
-input {
-    width: 28cqw;
-}
-
-#sheet-url {
-    width: 35cqw;
 }
 
 #sheet-status {

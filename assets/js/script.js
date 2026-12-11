@@ -1,6 +1,6 @@
+const logPrefix = "[Business Time Zones]";
 const storageKey = "time-zone-businesses";
 const sheetStorageKey = "business-time-zones-sheet-url";
-const locationRequestedStorageKey = "business-time-zones-location-requested";
 const zones = ["Pacific", "Mountain", "Central", "Eastern"];
 const timeZones = {
     Pacific: "America/Los_Angeles",
@@ -26,7 +26,8 @@ function readBusinesses() {
         return Array.isArray(stored) ? stored.filter(business =>
             business && typeof business.name === "string" && typeof business.zone === "string" && zones.includes(business.zone)
         ) : [];
-    } catch {
+    } catch (error) {
+        console.warn(logPrefix, "Could not read saved businesses; clearing invalid saved data.", error);
         localStorage.removeItem(storageKey);
         return [];
     }
@@ -35,11 +36,9 @@ function readBusinesses() {
 let businesses = readBusinesses();
 let sheetBusinesses = [];
 let sheetGlobePoints = [];
-let userLocationPoint = null;
 window.businessGlobePoints = [];
 const form = document.querySelector("#add-business");
 const formToggle = document.querySelector("#toggle-form");
-const locationButton = document.querySelector("#show-location");
 const sheetForm = document.querySelector("#sheet-form");
 const sheetToggle = document.querySelector("#toggle-sheet");
 const globeSettings = document.querySelector("#globe-settings");
@@ -55,55 +54,6 @@ const cssColorContext = document.createElement("canvas").getContext("2d");
 function publishGlobePoints(points) {
     window.businessGlobePoints = points;
     window.dispatchEvent(new CustomEvent("business-globe-points", { detail: points }));
-}
-
-function updateGlobePoints() {
-    publishGlobePoints([
-        ...sheetGlobePoints,
-        ...(userLocationPoint ? [userLocationPoint] : [])
-    ]);
-}
-
-async function showIpLocation() {
-    try {
-        const response = await fetch("https://ipapi.co/json/");
-        if (!response.ok) throw new Error(`IP location service returned ${response.status}.`);
-        const result = await response.json();
-        const lat = Number(result.latitude);
-        const lng = Number(result.longitude);
-        if (
-            result.error || !Number.isFinite(lat) || !Number.isFinite(lng) ||
-            lat < -90 || lat > 90 || lng < -180 || lng > 180
-        ) {
-            throw new Error("IP location service returned invalid coordinates.");
-        }
-
-        userLocationPoint = { lat, lng, color: "#ffffff" };
-        updateGlobePoints();
-    } catch (error) {
-        console.error("Could not determine location from IP:", error);
-    } finally {
-        locationButton.disabled = false;
-    }
-}
-
-function requestLocation() {
-    locationButton.disabled = true;
-
-    if (!navigator.geolocation) {
-        showIpLocation();
-        return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-        ({ coords }) => {
-            userLocationPoint = { lat: coords.latitude, lng: coords.longitude, color: "#ffffff" };
-            updateGlobePoints();
-            locationButton.disabled = false;
-        },
-        () => showIpLocation(),
-        { enableHighAccuracy: false, maximumAge: 300000 }
-    );
 }
 
 function updateJumpToSheet(url) {
@@ -190,6 +140,10 @@ function render() {
         list.append(item);
     });
     scheduleColumnFit();
+    console.info(logPrefix, "Business list rendered.", {
+        localBusinesses: businesses.length,
+        sheetBusinesses: sheetBusinesses.length
+    });
 }
 
 function scheduleColumnFit() {
@@ -256,11 +210,7 @@ formToggle.addEventListener("click", () => {
         formToggle.setAttribute("aria-label", "Hide add business form");
     }
     if (open) nameInput.focus();
-});
-
-locationButton.addEventListener("click", () => {
-    localStorage.setItem(locationRequestedStorageKey, "true");
-    requestLocation();
+    console.info(logPrefix, open ? "Add-business form opened." : "Add-business form closed.");
 });
 
 sheetToggle.addEventListener("click", () => {
@@ -273,6 +223,7 @@ sheetToggle.addEventListener("click", () => {
         sheetToggle.setAttribute("aria-label", "Hide Google Sheet form");
         sheetUrlInput.focus();
     }
+    console.info(logPrefix, open ? "Google Sheet form opened." : "Google Sheet form closed.");
 });
 
 globeSettingsToggle.addEventListener("click", () => {
@@ -284,6 +235,7 @@ globeSettingsToggle.addEventListener("click", () => {
         globeSettingsToggle.setAttribute("aria-expanded", "true");
         globeSettingsToggle.setAttribute("aria-label", "Hide globe settings");
     }
+    console.info(logPrefix, open ? "Globe settings opened." : "Globe settings closed.");
 });
 
 document.addEventListener("click", event => {
@@ -294,33 +246,44 @@ document.addEventListener("click", event => {
 form.addEventListener("submit", event => {
     event.preventDefault();
     const name = nameInput.value.trim();
-    if (!name) return;
+    if (!name) {
+        console.warn(logPrefix, "Business was not added because its name is empty.");
+        return;
+    }
     businesses.push({ name, zone: zoneInput.value });
     localStorage.setItem(storageKey, JSON.stringify(businesses));
     nameInput.value = "";
+    console.info(logPrefix, "Business added.", { zone: zoneInput.value, total: businesses.length });
     render();
 });
 
 map.addEventListener("click", event => {
     const button = event.target.closest("button[data-index]");
     if (!button) return;
+    const removedBusiness = businesses[Number(button.dataset.index)];
     businesses.splice(Number(button.dataset.index), 1);
     localStorage.setItem(storageKey, JSON.stringify(businesses));
+    console.info(logPrefix, "Business removed.", {
+        zone: removedBusiness?.zone,
+        total: businesses.length
+    });
     render();
 });
 
 async function loadSheet(url) {
     sheetBusinesses = [];
     sheetGlobePoints = [];
-    updateGlobePoints();
+    publishGlobePoints(sheetGlobePoints);
     render();
     sheetToggle.classList.remove("connected", "error");
     sheetForm.removeAttribute("aria-busy");
     if (!url) {
         sheetStatus.textContent = "";
+        console.info(logPrefix, "No Google Sheet configured; sheet loading skipped.");
         return;
     }
 
+    console.info(logPrefix, "Google Sheet load started.");
     sheetStatus.textContent = "Loading…";
     sheetForm.setAttribute("aria-busy", "true");
     try {
@@ -356,7 +319,7 @@ async function loadSheet(url) {
             return [{ lat, lng, color: readNamedCssColor(row.c?.[4]?.v) }];
         });
         sheetGlobePoints = points;
-        updateGlobePoints();
+        publishGlobePoints(sheetGlobePoints);
         sheetBusinesses = result.table.rows.map(row => {
             const name = String(row.c?.[0]?.v ?? "").trim().replace(/\s+\([^)]*$/, "");
             const zone = String(row.c?.[1]?.v ?? "").trim();
@@ -367,9 +330,14 @@ async function loadSheet(url) {
         sheetStatus.textContent = `Loaded ${sheetBusinesses.length} businesses.`;
         localStorage.setItem(sheetStorageKey, url);
         sheetForm.removeAttribute("aria-busy");
+        console.info(logPrefix, "Google Sheet loaded.", {
+            rows: result.table.rows.length,
+            businesses: sheetBusinesses.length,
+            globePoints: sheetGlobePoints.length
+        });
         render();
     } catch (error) {
-        console.error("Could not load Google Sheet:", error);
+        console.error(logPrefix, "Could not load Google Sheet.", error);
         sheetToggle.classList.add("error");
         sheetStatus.textContent = "Couldn't load the sheet. Check its link, sharing, and columns A (name) / B (zone). Optional Latitude and Longitude columns add globe points; a named CSS color in column E colors each dot.";
         sheetForm.removeAttribute("aria-busy");
@@ -380,6 +348,7 @@ sheetForm.addEventListener("submit", event => {
     event.preventDefault();
     const url = sheetUrlInput.value.trim();
     updateJumpToSheet(url);
+    console.info(logPrefix, "Google Sheet connection submitted.", { configured: Boolean(url) });
     loadSheet(url);
 });
 
@@ -389,10 +358,11 @@ document.querySelector("#disconnect-sheet").addEventListener("click", () => {
     updateJumpToSheet("");
     sheetBusinesses = [];
     sheetGlobePoints = [];
-    updateGlobePoints();
+    publishGlobePoints(sheetGlobePoints);
     sheetToggle.classList.remove("connected", "error");
     sheetForm.removeAttribute("aria-busy");
     sheetStatus.textContent = "Google Sheet disconnected.";
+    console.info(logPrefix, "Google Sheet disconnected.");
     render();
 });
 
@@ -403,8 +373,12 @@ sheetUrlInput.addEventListener("input", () => {
 sheetUrlInput.value = localStorage.getItem(sheetStorageKey) ?? "";
 updateJumpToSheet(sheetUrlInput.value);
 new ResizeObserver(scheduleColumnFit).observe(map);
+console.info(logPrefix, "Application starting.", {
+    zones: zones.length,
+    savedBusinesses: businesses.length,
+    sheetConfigured: Boolean(sheetUrlInput.value)
+});
 render();
 updateClocks();
 scheduleClockUpdate();
 loadSheet(sheetUrlInput.value);
-if (localStorage.getItem(locationRequestedStorageKey) === "true") requestLocation();

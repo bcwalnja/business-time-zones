@@ -1,5 +1,4 @@
 const globeElement = document.querySelector("#globeViz");
-const backgroundLayer = document.querySelector(".background-layer");
 const longitudeInput = document.querySelector("#globe-longitude");
 const latitudeInput = document.querySelector("#globe-latitude");
 const altitudeInput = document.querySelector("#globe-altitude");
@@ -7,6 +6,7 @@ const timeOffsetInput = document.querySelector("#globe-time-offset");
 const fadeInput = document.querySelector("#globe-fade");
 const brightnessInput = document.querySelector("#globe-brightness");
 const saturationInput = document.querySelector("#globe-saturation");
+const logPrefix = "[Globe]";
 const settingsStorageKey = "business-time-zones-globe-settings";
 const settingsInputs = {
     longitude: longitudeInput,
@@ -46,8 +46,9 @@ function restoreSettings() {
 
             input.value = String(value);
         });
+        console.info(logPrefix, "Saved globe settings restored.");
     } catch (error) {
-        console.error("Could not restore globe settings:", error);
+        console.error(logPrefix, "Could not restore globe settings.", error);
     }
 }
 
@@ -57,9 +58,35 @@ function saveSettings() {
     );
     try {
         localStorage.setItem(settingsStorageKey, JSON.stringify(settings));
+        console.info(logPrefix, "Globe settings saved.");
     } catch (error) {
-        console.error("Could not save globe settings:", error);
+        console.error(logPrefix, "Could not save globe settings.", error);
     }
+}
+
+let settingsSaveTimeout;
+
+function scheduleSettingsSave() {
+    clearTimeout(settingsSaveTimeout);
+    settingsSaveTimeout = setTimeout(saveSettings, 250);
+}
+
+function syncRangeInput(input, outputSelector, value, format) {
+    if (!Number.isFinite(value)) return;
+
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const step = Number(input.step);
+    const snappedValue = Math.min(max, Math.max(min, min + Math.round((value - min) / step) * step));
+    const normalizedValue = Number(snappedValue.toFixed(8));
+    input.value = String(normalizedValue);
+    document.querySelector(outputSelector).textContent = format(normalizedValue);
+}
+
+function syncViewControls({ lng, lat, altitude }) {
+    syncRangeInput(longitudeInput, "#globe-longitude-value", lng, value => `${value}°`);
+    syncRangeInput(latitudeInput, "#globe-latitude-value", lat, value => `${value}°`);
+    syncRangeInput(altitudeInput, "#globe-altitude-value", altitude, value => value.toFixed(2));
 }
 
 restoreSettings();
@@ -151,12 +178,14 @@ function formatTimeOffset(hours) {
 }
 
 async function initializeGlobe() {
+    console.info(logPrefix, "Globe initialization started.");
     try {
         const [globeModule, three, solar] = await Promise.all([
             import("https://esm.sh/globe.gl@2.46.2?external=three"),
             import("three"),
             import("https://esm.sh/solar-calculator")
         ]);
+        console.info(logPrefix, "Globe libraries loaded.");
         const Globe = globeModule.default;
         const markerGeometry = new three.CircleGeometry(0.5, 16);
         const markerMaterials = new Map([
@@ -170,32 +199,20 @@ async function initializeGlobe() {
             return markerMaterials.get(markerColor);
         };
         const world = new Globe(globeElement, {
-            animateIn: false,
             rendererConfig: {
                 antialias: false,
                 alpha: false,
                 powerPreference: "low-power"
             }
         });
-        world.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
-        let pauseFrames = [];
-        const redrawGlobe = () => {
-            world.resumeAnimation();
-            pauseFrames.forEach(frame => cancelAnimationFrame(frame));
-            pauseFrames = [requestAnimationFrame(() => {
-                pauseFrames = [requestAnimationFrame(() => {
-                    pauseFrames = [];
-                    world.pauseAnimation();
-                })];
-            })];
-        };
+        console.info(logPrefix, "Globe renderer created.", {
+            initialPoints: window.businessGlobePoints.length
+        });
         world
             .backgroundColor("#080d14")
             .showGlobe(true)
             .showGraticules(false)
             .showAtmosphere(false)
-            .globeCurvatureResolution(8)
-            .enablePointerInteraction(false)
             .objectsData(window.businessGlobePoints)
             .objectLat("lat")
             .objectLng("lng")
@@ -205,13 +222,17 @@ async function initializeGlobe() {
 
         window.addEventListener("business-globe-points", event => {
             world.objectsData(event.detail);
-            redrawGlobe();
+            console.info(logPrefix, "Globe points updated.", { count: event.detail.length });
         });
 
+        let loggedInitialSize = false;
         const resizeObserver = new ResizeObserver(() => {
             const { width, height } = globeElement.getBoundingClientRect();
             world.width(width).height(height);
-            redrawGlobe();
+            if (!loggedInitialSize) {
+                loggedInitialSize = true;
+                console.info(logPrefix, "Globe viewport sized.", { width, height });
+            }
         });
         resizeObserver.observe(globeElement);
 
@@ -219,6 +240,7 @@ async function initializeGlobe() {
             new three.TextureLoader().loadAsync(new URL("../images/world-day.jpg", import.meta.url).href),
             new three.TextureLoader().loadAsync(new URL("../images/world-night.jpg", import.meta.url).href)
         ]);
+        console.info(logPrefix, "Day and night textures loaded.");
         const material = new three.ShaderMaterial({
             uniforms: {
                 dayTexture: { value: dayTexture },
@@ -235,15 +257,15 @@ async function initializeGlobe() {
 
         world
             .globeMaterial(material)
-            .onZoom(({ lng, lat }) => {
-                material.uniforms.globeRotation.value.set(lng, lat);
-                redrawGlobe();
+            .onZoom(viewState => {
+                material.uniforms.globeRotation.value.set(viewState.lng, viewState.lat);
+                syncViewControls(viewState);
+                scheduleSettingsSave();
             });
 
         const updateSunPosition = () => {
             const simulatedTime = new Date(Date.now() + Number(timeOffsetInput.value) * 60 * 60 * 1000);
             material.uniforms.sunPosition.value.set(...sunPositionAt(simulatedTime, solar));
-            redrawGlobe();
         };
         const updateView = () => {
             const nextView = {
@@ -253,7 +275,6 @@ async function initializeGlobe() {
             };
             world.pointOfView(nextView, 0);
             material.uniforms.globeRotation.value.set(nextView.lng, nextView.lat);
-            redrawGlobe();
         };
         const bindRange = (input, outputId, format, onChange) => {
             const output = document.querySelector(outputId);
@@ -263,7 +284,13 @@ async function initializeGlobe() {
                 onChange(value);
             };
             input.addEventListener("input", update);
-            input.addEventListener("change", saveSettings);
+            input.addEventListener("change", () => {
+                saveSettings();
+                console.info(logPrefix, "Globe setting changed.", {
+                    setting: input.id,
+                    value: Number(input.value)
+                });
+            });
             output.textContent = format(Number(input.value));
             input.disabled = false;
         };
@@ -274,22 +301,19 @@ async function initializeGlobe() {
         bindRange(timeOffsetInput, "#globe-time-offset-value", formatTimeOffset, updateSunPosition);
         bindRange(fadeInput, "#globe-fade-value", value => value.toFixed(2), value => {
             material.uniforms.terminatorSoftness.value = value;
-            redrawGlobe();
         });
         bindRange(brightnessInput, "#globe-brightness-value", value => value.toFixed(2), value => {
             material.uniforms.brightness.value = value;
-            redrawGlobe();
         });
         bindRange(saturationInput, "#globe-saturation-value", value => value.toFixed(2), value => {
             material.uniforms.saturation.value = value;
-            redrawGlobe();
         });
 
         updateSunPosition();
         setInterval(updateSunPosition, 60_000);
-        backgroundLayer.classList.add("globe-ready");
+        console.info(logPrefix, "Globe ready; settings controls enabled.");
     } catch (error) {
-        console.error("Could not initialize the day/night globe background:", error);
+        console.error(logPrefix, "Could not initialize the day/night globe background.", error);
     }
 }
 
