@@ -8,6 +8,7 @@ const brightnessInput = document.querySelector("#globe-brightness");
 const saturationInput = document.querySelector("#globe-saturation");
 const logPrefix = "[Globe]";
 const settingsStorageKey = "business-time-zones-globe-settings";
+const markerSizeBreakpoint = 768;
 const settingsInputs = {
     longitude: longitudeInput,
     latitude: latitudeInput,
@@ -177,6 +178,10 @@ function formatTimeOffset(hours) {
     return `${sign}${wholeHours}h${minutes ? ` ${minutes}m` : ""}`;
 }
 
+function markerScaleForWidth(width) {
+    return width <= markerSizeBreakpoint ? 2 : 1;
+}
+
 async function initializeGlobe() {
     console.info(logPrefix, "Globe initialization started.");
     try {
@@ -187,7 +192,9 @@ async function initializeGlobe() {
         ]);
         console.info(logPrefix, "Globe libraries loaded.");
         const Globe = globeModule.default;
+        let markerScale = markerScaleForWidth(globeElement.getBoundingClientRect().width);
         const markerGeometry = new three.CircleGeometry(0.5, 16);
+        markerGeometry.scale(markerScale, markerScale, markerScale);
         const markerMaterials = new Map([
             ["#ff0000", new three.MeshBasicMaterial({ color: "#ff0000" })]
         ]);
@@ -229,6 +236,15 @@ async function initializeGlobe() {
         const resizeObserver = new ResizeObserver(() => {
             const { width, height } = globeElement.getBoundingClientRect();
             world.width(width).height(height);
+            const nextMarkerScale = markerScaleForWidth(width);
+            if (nextMarkerScale !== markerScale) {
+                markerGeometry.scale(
+                    nextMarkerScale / markerScale,
+                    nextMarkerScale / markerScale,
+                    nextMarkerScale / markerScale
+                );
+                markerScale = nextMarkerScale;
+            }
             if (!loggedInitialSize) {
                 loggedInitialSize = true;
                 console.info(logPrefix, "Globe viewport sized.", { width, height });
